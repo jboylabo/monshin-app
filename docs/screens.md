@@ -15,22 +15,16 @@
 
 専用のレイアウトを持つのは 5 画面です。ログイン画面は Cognito が用意します。
 
-## URL 一覧
+## URL
 
-**公開しているページの URL です。リポジトリを公開する場合は、この節を削除してください。** URL を知る人が増えると、大量のアクセスを受けやすくなります。
+| 場所 | 画面の URL |
+| --- | --- |
+| ローカル(`pnpm dev` と `pnpm dev:web`) | `http://localhost:5173` + 上の表のパス |
+| CloudFront(デプロイ後) | `infra/cdk.out/outputs.json` の `WebUrl` + 上の表のパス |
 
-| # | 画面 | 公開(CloudFront、デプロイ後) | ローカル |
-| --- | --- | --- | --- |
-| P1 | 今日の問診 | https://d9klj6n0ud28q.cloudfront.net/ | http://localhost:5173/ |
-| P2 | 基本情報 | https://d9klj6n0ud28q.cloudfront.net/profile | http://localhost:5173/profile |
-| S1 | 受付一覧 | https://d9klj6n0ud28q.cloudfront.net/staff | http://localhost:5173/staff |
-| S2 | 患者の詳細 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/{patientId} | http://localhost:5173/staff/patients/{patientId} |
-| S3 | 患者の登録 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/new | http://localhost:5173/staff/patients/new |
-| S4 | 代理入力 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/{patientId}/questionnaire | http://localhost:5173/staff/patients/{patientId}/questionnaire |
-
+- 公開環境の URL は、このリポジトリに書かない
 - ログインの戻り先は `/auth/callback`(直接は開かない)。ログイン画面はアプリの「ログイン」ボタンから開く
-- ローカルは `pnpm dev` と `pnpm dev:web` で起動する。ログインなしで、病院の人として全画面を試せる
-- CloudFront のドメインは、`destroy` して作り直すと変わる(`infra/cdk.out/outputs.json` の `WebUrl`)
+- ローカルは、ログインなしで病院の人として全画面を試せる
 
 ## 画面遷移
 
