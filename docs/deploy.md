@@ -75,12 +75,53 @@ curl -i -X PUT "$API/api/me/profile" -H "Authorization: Bearer $TOKEN" \
 curl -i "$API/api/me/profile" -H "Authorization: Bearer $TOKEN"    # 200
 ```
 
-## 6. 削除する
+## 画面からログインして試す
+
+上の 1 でデプロイ(画面の追加後に初めての場合は再デプロイ)してから、`infra/` で実行します。
 
 ```bash
+out() { node -p "require('./cdk.out/outputs.json').MonshinDevStack.$1"; }
+cat > ../apps/web/.env.local <<EOT
+API_ORIGIN=$(out ApiEndpoint)
+VITE_COGNITO_DOMAIN=$(out AuthDomainUrl)
+VITE_COGNITO_CLIENT_ID=$(out UserPoolClientId)
+EOT
+(cd .. && pnpm dev:web)    # http://localhost:5173
+```
+
+- 上の 4 で作ったテストユーザーでログインする
+- `.env.local` は Git の対象外。ローカル API に戻すときは削除する
+- ログインのドメイン接頭辞は `cdk.json` の `authDomainPrefix`。「使用済み」で失敗した場合は別の値にする
+- アクセストークンはタブの `sessionStorage` に保存する。期限が切れたら再ログイン
+- ログインできる戻り先は、`http://localhost:5173` と CloudFront の URL
+
+## CloudFront で画面を公開する
+
+上の 1 でデプロイしてから、リポジトリの一番上で実行します。
+
+```bash
+pnpm publish:web    # build → S3 にアップロード → キャッシュの削除
+```
+
+最後に表示される URL を開き、テストユーザーでログインします。
+
+- 画面を直したら、もう一度 `pnpm publish:web` を実行する(インフラを変えていなければ再デプロイは不要)
+- 画面はインターネットに公開される。架空のデータだけを使い、URL を公開の場所に貼らない
+- 作成直後は、配信が始まるまで数分かかることがある
+- `/api/*` は API Gateway に転送される。API の認証はそのまま必要
+
+## 6. 削除する
+
+画面用のバケットは、空にしてから削除します(`infra/` で実行)。
+
+```bash
+BUCKET=$(node -p "require('./cdk.out/outputs.json').MonshinDevStack.WebBucketName")
+aws s3 rm "s3://$BUCKET" --recursive
 pnpm destroy:cdkd
 unset PASS TOKEN
 ```
+
+CloudFront の削除には数分かかります。
 
 ユーザー、保存したデータ、ログも一緒に削除されます。元に戻せません。
 

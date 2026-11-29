@@ -1,6 +1,7 @@
 import { calculateAge, profileSchema } from "@monshin/shared"
 import { describe, expect, it, vi } from "vitest"
 import { createApp } from "./app"
+import { createMemoryQuestionnaireRepository } from "./questionnaireRepository"
 import { createMemoryRepository } from "./repository"
 
 // すべて架空のデータ
@@ -15,7 +16,12 @@ const input = {
 }
 
 // テストでは、ヘッダーでユーザーを切り替える
-const setup = () => createApp({ repository: createMemoryRepository(), getUserId: (c) => c.req.header("x-test-user") })
+const setup = () =>
+    createApp({
+        repository: createMemoryRepository(),
+        questionnaires: createMemoryQuestionnaireRepository(),
+        getUserId: (c) => c.req.header("x-test-user"),
+    })
 const put = (app: ReturnType<typeof setup>, user: string, body: unknown) =>
     app.request("/api/me/profile", {
         method: "PUT",
@@ -82,6 +88,7 @@ describe("shared", () => {
 describe("Lambda の入口", () => {
     it("JWT の情報がないリクエストは、ヘッダーがあっても 401", async () => {
         vi.stubEnv("TABLE_NAME", "test-table")
+        vi.stubEnv("QUESTIONNAIRE_TABLE_NAME", "test-questionnaires")
         const { handler } = await import("./lambda")
         const event = {
             version: "2.0",

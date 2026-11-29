@@ -1,5 +1,8 @@
 import { z } from "zod"
 
+export * from "./questionnaire"
+export * from "./questions"
+
 /** 日本時間の今日(YYYY-MM-DD) */
 export const todayInJapan = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" })
 

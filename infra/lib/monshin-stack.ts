@@ -1,13 +1,28 @@
 import { fileURLToPath } from "node:url"
-import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib"
+import { CfnOutput, Duration, Fn, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib"
 import { HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2"
 import { HttpUserPoolAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers"
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations"
-import { UserPool } from "aws-cdk-lib/aws-cognito"
+import {
+    AllowedMethods,
+    CachePolicy,
+    Distribution,
+    Function as CloudFrontFunction,
+    FunctionCode,
+    FunctionEventType,
+    FunctionRuntime,
+    OriginRequestPolicy,
+    PriceClass,
+    ResponseHeadersPolicy,
+    ViewerProtocolPolicy,
+} from "aws-cdk-lib/aws-cloudfront"
+import { HttpOrigin, S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins"
+import { type CfnUserPoolClient, OAuthScope, UserPool } from "aws-cdk-lib/aws-cognito"
 import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb"
 import { Runtime } from "aws-cdk-lib/aws-lambda"
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs"
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs"
+import { BlockPublicAccess, Bucket } from "aws-cdk-lib/aws-s3"
 import type { Construct } from "constructs"
 
 const fromRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
@@ -27,10 +42,30 @@ export class MonshinStack extends Stack {
         const userPoolClient = userPool.addClient("WebClient", {
             // adminUserPassword は、CLI での動作確認用(AWS の認証情報がないと使えない)
             authFlows: { userSrp: true, adminUserPassword: true },
+            // 画面のログインは認可コード + PKCE。ブラウザで使うのでシークレットは持たない
+            oAuth: {
+                flows: { authorizationCodeGrant: true },
+                scopes: [OAuthScope.OPENID],
+                callbackUrls: ["http://localhost:5173/auth/callback"],
+                logoutUrls: ["http://localhost:5173/"],
+            },
+            preventUserExistenceErrors: true,
+        })
+        // Cognito のログイン画面の URL。接頭辞はリージョン内で一意にする(cdk.json の context)
+        const authDomain = userPool.addDomain("AuthDomain", {
+            cognitoDomain: { domainPrefix: this.node.getContext("authDomainPrefix") },
         })
 
         const table = new Table(this, "ProfileTable", {
             partitionKey: { name: "userId", type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            removalPolicy,
+        })
+
+        // 問診の回答。1人が何件も持つので、作成日時をソートキーにする
+        const questionnaireTable = new Table(this, "QuestionnaireTable", {
+            partitionKey: { name: "userId", type: AttributeType.STRING },
+            sortKey: { name: "createdAt", type: AttributeType.STRING },
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy,
         })
@@ -42,11 +77,12 @@ export class MonshinStack extends Stack {
             runtime: Runtime.NODEJS_24_X,
             memorySize: 256,
             timeout: Duration.seconds(10),
-            environment: { TABLE_NAME: table.tableName },
+            environment: { TABLE_NAME: table.tableName, QUESTIONNAIRE_TABLE_NAME: questionnaireTable.tableName },
             logGroup: new LogGroup(this, "ApiLogs", { retention: RetentionDays.ONE_WEEK, removalPolicy }),
         })
         // 使う操作だけを許可する
         table.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem")
+        questionnaireTable.grant(apiFunction, "dynamodb:PutItem", "dynamodb:Query")
 
         const api = new HttpApi(this, "HttpApi", {
             createDefaultStage: false,
@@ -59,13 +95,54 @@ export class MonshinStack extends Stack {
             autoDeploy: true,
             throttle: { rateLimit: 10, burstLimit: 20 },
         })
-        api.addRoutes({
-            path: "/api/me/profile",
-            methods: [HttpMethod.GET, HttpMethod.PUT],
-            integration: new HttpLambdaIntegration("ApiIntegration", apiFunction),
-        })
+        const integration = new HttpLambdaIntegration("ApiIntegration", apiFunction)
+        api.addRoutes({ path: "/api/me/profile", methods: [HttpMethod.GET, HttpMethod.PUT], integration })
+        api.addRoutes({ path: "/api/me/questionnaires", methods: [HttpMethod.POST], integration })
+        api.addRoutes({ path: "/api/me/questionnaires/latest", methods: [HttpMethod.GET], integration })
 
+        // 画面の静的ファイル。非公開で、CloudFront からだけ読む
+        const webBucket = new Bucket(this, "WebBucket", {
+            blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+            enforceSSL: true,
+            removalPolicy,
+        })
+        const spaRewrite = new CloudFrontFunction(this, "SpaRewrite", {
+            code: FunctionCode.fromFile({ filePath: fromRoot("infra/lib/spa-rewrite.js") }),
+            runtime: FunctionRuntime.JS_2_0,
+        })
+        const distribution = new Distribution(this, "WebDistribution", {
+            priceClass: PriceClass.PRICE_CLASS_200,
+            defaultBehavior: {
+                origin: S3BucketOrigin.withOriginAccessControl(webBucket),
+                viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+                functionAssociations: [{ function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST }],
+            },
+            additionalBehaviors: {
+                // 画面と API を同じドメインにするので、CORS の設定はいらない
+                "/api/*": {
+                    origin: new HttpOrigin(Fn.select(2, Fn.split("/", api.apiEndpoint))),
+                    viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+                    allowedMethods: AllowedMethods.ALLOW_ALL,
+                    // 個人情報はキャッシュしない。Authorization ヘッダーは API に転送する
+                    cachePolicy: CachePolicy.CACHING_DISABLED,
+                    originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+                    responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+                },
+            },
+        })
+        const webUrl = `https://${distribution.distributionDomainName}`
+
+        // CloudFront の URL は作成後に決まるので、ログインの戻り先を後から追加する(localhost も残す)
+        const cfnClient = userPoolClient.node.defaultChild as CfnUserPoolClient
+        cfnClient.callbackUrLs = ["http://localhost:5173/auth/callback", `${webUrl}/auth/callback`]
+        cfnClient.logoutUrLs = ["http://localhost:5173/", `${webUrl}/`]
+
+        new CfnOutput(this, "WebUrl", { value: webUrl })
+        new CfnOutput(this, "WebBucketName", { value: webBucket.bucketName })
+        new CfnOutput(this, "DistributionId", { value: distribution.distributionId })
         new CfnOutput(this, "ApiEndpoint", { value: api.apiEndpoint })
+        new CfnOutput(this, "AuthDomainUrl", { value: authDomain.baseUrl() })
         new CfnOutput(this, "UserPoolId", { value: userPool.userPoolId })
         new CfnOutput(this, "UserPoolClientId", { value: userPoolClient.userPoolClientId })
     }

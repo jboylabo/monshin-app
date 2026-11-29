@@ -7,12 +7,15 @@
 ```text
 apps/api/         Hono (monshin-api)
 packages/shared/  型と入力チェック
-infra/            CDK: Cognito / HTTP API / Lambda / DynamoDB
+apps/web/         画面(TanStack Start + Mantine)
+infra/            CDK: Cognito / HTTP API / Lambda / DynamoDB / S3 / CloudFront
+scripts/          画面の公開
 ```
 
 ## 技術構成
 
 図は [docs/architecture.md](docs/architecture.md) を参照してください。
+患者用と病院用の画面の設計は [docs/screens.md](docs/screens.md) にあります。
 
 | 分類 | 技術 | 状態 |
 | --- | --- | --- |
@@ -25,8 +28,9 @@ infra/            CDK: Cognito / HTTP API / Lambda / DynamoDB
 | 認証 | Amazon Cognito + HTTP API の JWT オーソライザー | デプロイ確認済み |
 | 実行環境 | API Gateway (HTTP API)、AWS Lambda、CloudWatch Logs | デプロイ確認済み |
 | データベース | Amazon DynamoDB(オンデマンド) | デプロイ確認済み |
-| 画面 | TanStack Start (SPA)、Mantine、CSS Modules | 予定 |
-| 配信 | Amazon S3 + CloudFront | 予定 |
+| 画面 | TanStack Start (SPA)、Mantine、CSS Modules | 実装済み |
+| 画面のログイン | Cognito のログイン画面 + 認可コード + PKCE | 実装済み・未確認 |
+| 配信 | Amazon S3 + CloudFront | デプロイ確認済み |
 | CI/CD | GitHub Actions(AWS の認証は OIDC) | 予定 |
 
 リージョンは東京(`ap-northeast-1`)です。
@@ -35,7 +39,8 @@ infra/            CDK: Cognito / HTTP API / Lambda / DynamoDB
 
 ```bash
 pnpm install
-pnpm dev        # http://127.0.0.1:3000/api (認証なし、データはメモリ)
+pnpm dev        # API: http://127.0.0.1:3000/api (認証なし、データはメモリ)
+pnpm dev:web    # 画面: http://localhost:5173 (別のターミナルで実行)
 pnpm test
 pnpm typecheck
 pnpm synth      # CloudFormation テンプレートの生成(AWS には何も作らない)
@@ -47,6 +52,10 @@ pnpm synth      # CloudFormation テンプレートの生成(AWS には何も作
 | --- | --- | --- |
 | GET | `/api/me/profile` | 基本情報を取得(未登録は 404) |
 | PUT | `/api/me/profile` | 基本情報を登録・更新(入力不正は 400) |
+| POST | `/api/me/questionnaires` | 問診の回答を保存(201。入力不正は 400) |
+| GET | `/api/me/questionnaires/latest` | 自分の最新の回答(未回答は 404) |
+
+質問は `packages/shared/src/questions.ts` に定義しています(学習用の架空の内容)。質問や選択肢を変えたら `QUESTIONNAIRE_VERSION` を上げ、再デプロイと画面の公開をします。
 
 ```bash
 curl -X PUT http://127.0.0.1:3000/api/me/profile -H 'content-type: application/json' \
@@ -60,6 +69,4 @@ curl http://127.0.0.1:3000/api/me/profile
 
 ## これから
 
-- 画面: TanStack Start (SPA) + Mantine、S3 + CloudFront(`/api/*` を API に転送)
-- ログイン
-- 問診票
+- 問診の履歴の表示、受付用の画面

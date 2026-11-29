@@ -1,0 +1,51 @@
+/* 紙の問診票のような罫線の表 */
+.sheet {
+    border: 2px solid var(--mantine-color-default-border);
+    background: var(--mantine-color-body);
+}
+
+.sheetTitle {
+    border-bottom: 2px solid var(--mantine-color-default-border);
+    padding: var(--mantine-spacing-sm);
+    text-align: center;
+    font-size: var(--mantine-font-size-xl);
+}
+
+/* 左に項目名、右に入力欄。狭い画面では縦に並べる */
+.fieldRow {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    column-gap: var(--mantine-spacing-sm);
+    align-items: center;
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+    border-top: 1px solid var(--mantine-color-default-border);
+
+    /* エラー表示は入力欄の列にそろえる */
+    & > :not(.fieldLabel) {
+        grid-column: 2;
+    }
+
+    @media (max-width: $mantine-breakpoint-xs) {
+        grid-template-columns: 1fr;
+
+        & > :not(.fieldLabel) {
+            grid-column: 1;
+        }
+    }
+}
+
+.fieldLabel {
+    grid-column: 1;
+    font-weight: 600;
+}
+
+.pageNav {
+    display: flex;
+    gap: var(--mantine-spacing-md);
+    margin-bottom: var(--mantine-spacing-xs);
+
+    & [aria-current="page"] {
+        font-weight: 700;
+        text-decoration: none;
+    }
+}

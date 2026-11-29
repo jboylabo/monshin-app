@@ -2,24 +2,26 @@
 
 ## 全体構成
 
-実線はデプロイする構成、点線はこれから作る部分です。
+画面と API は、同じ CloudFront のドメインで配信します。開発中は、画面を Vite で動かし、`/api` を Vite が転送します。
 
 ```mermaid
 flowchart LR
-    user(["利用者"])
-    web["画面(予定)<br/>TanStack Start + Mantine<br/>S3 + CloudFront"]
+    user(["利用者のブラウザ"])
 
-    subgraph aws["AWS 東京リージョン"]
-        cognito["Cognito User Pool"]
+    subgraph aws["AWS"]
+        cf["CloudFront"]
+        s3[("S3<br/>画面の静的ファイル")]
+        cognito["Cognito User Pool<br/>ログイン画面"]
         apigw["API Gateway HTTP API<br/>JWT オーソライザー"]
         lambda["Lambda<br/>Hono(monshin-api)"]
         db[("DynamoDB")]
         logs["CloudWatch Logs"]
     end
 
-    user -.-> web
-    web -. ログイン .-> cognito
-    web -. "/api/*" .-> apigw
+    user --> cf
+    user -- ログイン --> cognito
+    cf -- "画面(OAC)" --> s3
+    cf -- "/api/*" --> apigw
     apigw -- トークンの検証に使う --> cognito
     apigw --> lambda
     lambda -- "GetItem / PutItem" --> db
@@ -86,7 +88,23 @@ flowchart TB
 
 ## 認証
 
-利用者は管理者が作成します(自己サインアップは無効)。画面はまだないので、今は CLI でログインします([deploy.md](./deploy.md))。
+利用者は管理者が作成します(自己サインアップは無効)。画面は Cognito のログイン画面に移動し、認可コード + PKCE でアクセストークンを受け取ります。パスワードはアプリを通りません。動作確認用に CLI でもログインできます([deploy.md](./deploy.md))。
+
+```mermaid
+sequenceDiagram
+    participant B as ブラウザ(apps/web)
+    participant U as Cognito のログイン画面
+
+    B->>B: verifier と state を作り sessionStorage に保存
+    B->>U: /oauth2/authorize(code_challenge、state)
+    U->>U: 利用者がパスワードを入力
+    U-->>B: /auth/callback?code と state
+    B->>B: state が一致するか確認
+    B->>U: /oauth2/token(code、code_verifier)
+    U-->>B: アクセストークン
+```
+
+API の呼び出しは次の流れです。
 
 ```mermaid
 sequenceDiagram
@@ -118,11 +136,12 @@ URL や本文でユーザー ID を受け取らないので、他人の ID を�
 
 ## データベース
 
-テーブルは1つで、1ユーザーにつき1項目です。
+テーブルは2つです。基本情報は1ユーザーにつき1項目、問診の回答は回答のたびに1項目増えます。
 
 ```mermaid
 erDiagram
     COGNITO_USER ||--o| PROFILE_TABLE : "sub = userId"
+    COGNITO_USER ||--o{ QUESTIONNAIRE_TABLE : "sub = userId"
     COGNITO_USER {
         string sub PK
         string email
@@ -131,7 +150,15 @@ erDiagram
         string userId PK "パーティションキー"
         map profile "基本情報"
     }
+    QUESTIONNAIRE_TABLE {
+        string userId PK "パーティションキー"
+        string createdAt SK "ソートキー"
+        number version "質問の版番号"
+        map answers "回答"
+    }
 ```
+
+問診の質問はテーブルに持たず、`packages/shared/src/questions.ts` に定義しています。回答には版番号を一緒に保存します。
 
 | `profile` の属性 | 内容 |
 | --- | --- |
@@ -141,6 +168,6 @@ erDiagram
 | `postalCode`、`address` | 郵便番号(7桁の数字)、住所 |
 | `phone` | 電話番号(数字の文字列) |
 
-- 読み書きはキー指定の `GetItem` と `PutItem` だけ(Lambda の権限もこの2つ)
+- 基本情報は `GetItem` と `PutItem`、回答は `PutItem` と `Query`(新しい順に1件)。Lambda の権限もこれだけ
 - 課金はオンデマンド
 - 学習用のため、削除するとデータも消える
