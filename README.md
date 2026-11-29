@@ -50,8 +50,13 @@ pnpm synth      # CloudFormation テンプレートの生成(AWS には何も作
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
+| GET | `/api/me` | 役割(`patient` / `staff`)と、基本情報の有無 |
 | GET | `/api/me/profile` | 基本情報を取得(未登録は 404) |
 | PUT | `/api/me/profile` | 基本情報を登録・更新(入力不正は 400) |
+| GET | `/api/staff/receptions?date=YYYY-MM-DD` | その日の受付一覧(病院のみ) |
+| GET / POST | `/api/staff/patients/{patientId}`、`/api/staff/patients` | 患者の詳細 / 登録(病院のみ) |
+| PUT | `/api/staff/receptions/{receptionId}` | 受付状態とメモ(病院のみ) |
+| POST | `/api/staff/patients/{patientId}/questionnaires` | 代理入力(病院のみ) |
 | POST | `/api/me/questionnaires` | 問診の回答を保存(201。入力不正は 400) |
 | GET | `/api/me/questionnaires/latest` | 自分の最新の回答(未回答は 404) |
 

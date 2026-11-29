@@ -1,19 +1,36 @@
 # 画面設計: 患者用と病院用
 
-**設計の段階です。** 病院用の画面、役割の区別、`patientId` は、まだ実装していません。
+**6画面すべてを実装しました。** デプロイするまで、公開版には反映されません。
 
 ## 画面一覧
 
-| # | 画面 | パス | 使う人 | 現状 |
-| --- | --- | --- | --- | --- |
-| P1 | 今日の問診 | `/` | 患者 | 実装済み(今のパスは `/questionnaire`、未デプロイ) |
-| P2 | 基本情報 | `/profile` | 患者 | 実装済み(今のパスは `/`) |
-| S1 | 受付一覧 | `/staff` | 病院 | 未実装 |
-| S2 | 患者の詳細と受付・診察メモ | `/staff/patients/:patientId` | 病院 | 未実装 |
-| S3 | 患者の登録 | `/staff/patients/new` | 病院 | 未実装 |
-| S4 | 紙の問診票の代理入力 | `/staff/patients/:patientId/questionnaire` | 病院 | 未実装(P1 のフォームを再利用) |
+| # | 画面 | パス | 使う人 |
+| --- | --- | --- | --- |
+| P1 | 今日の問診 | `/` | 患者 |
+| P2 | 基本情報 | `/profile` | 患者 |
+| S1 | 受付一覧 | `/staff` | 病院 |
+| S2 | 患者の詳細と受付・診察メモ | `/staff/patients/:patientId` | 病院 |
+| S3 | 患者の登録 | `/staff/patients/new` | 病院 |
+| S4 | 紙の問診票の代理入力 | `/staff/patients/:patientId/questionnaire` | 病院 |
 
 専用のレイアウトを持つのは 5 画面です。ログイン画面は Cognito が用意します。
+
+## URL 一覧
+
+**公開しているページの URL です。リポジトリを公開する場合は、この節を削除してください。** URL を知る人が増えると、大量のアクセスを受けやすくなります。
+
+| # | 画面 | 公開(CloudFront、デプロイ後) | ローカル |
+| --- | --- | --- | --- |
+| P1 | 今日の問診 | https://d9klj6n0ud28q.cloudfront.net/ | http://localhost:5173/ |
+| P2 | 基本情報 | https://d9klj6n0ud28q.cloudfront.net/profile | http://localhost:5173/profile |
+| S1 | 受付一覧 | https://d9klj6n0ud28q.cloudfront.net/staff | http://localhost:5173/staff |
+| S2 | 患者の詳細 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/{patientId} | http://localhost:5173/staff/patients/{patientId} |
+| S3 | 患者の登録 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/new | http://localhost:5173/staff/patients/new |
+| S4 | 代理入力 | https://d9klj6n0ud28q.cloudfront.net/staff/patients/{patientId}/questionnaire | http://localhost:5173/staff/patients/{patientId}/questionnaire |
+
+- ログインの戻り先は `/auth/callback`(直接は開かない)。ログイン画面はアプリの「ログイン」ボタンから開く
+- ローカルは `pnpm dev` と `pnpm dev:web` で起動する。ログインなしで、病院の人として全画面を試せる
+- CloudFront のドメインは、`destroy` して作り直すと変わる(`infra/cdk.out/outputs.json` の `WebUrl`)
 
 ## 画面遷移
 
@@ -66,7 +83,7 @@ S2 患者の詳細
 - 役割は Cognito のグループ `staff` で区別する。スタッフのアカウントは管理者が作り、画面からは作れない
 - **画面の出し分けは見た目だけ**。`/api/staff/*` は API のミドルウェアで毎回確認し、`staff` でなければ 403 を返す
 - API Gateway の JWT オーソライザーはログインを確認するだけで、グループの確認はアプリで行う
-- `cognito:groups` が Lambda にどの形で渡るかは**未確認**。配列と文字列の両方に対応できるように書き、実際のトークンで確かめる。判断できない場合は拒否する
+- `cognito:groups` が Lambda にどの形で渡るかは**未確認**。配列と文字列の両方を受け付ける(`apps/api/src/auth.ts`)。解釈できない値はグループなし。デプロイ後に実際のトークンで確かめる
 - 病院の人の閲覧と更新は、「誰が(`sub`)、いつ、どの `patientId` に、何をしたか」を記録する。氏名や回答の内容はログに出さない
 
 ## API
@@ -90,8 +107,12 @@ erDiagram
     QUESTIONNAIRE ||--o| RECEPTION : "受け付ける"
     PATIENT {
         string patientId PK
-        string accountSub "ログインがある患者だけ。索引で検索する"
         map profile
+    }
+    ACCOUNT |o--|| PATIENT : "任意で結び付く"
+    ACCOUNT {
+        string accountSub PK "ログインの sub"
+        string patientId
     }
     QUESTIONNAIRE {
         string patientId PK
@@ -111,6 +132,7 @@ erDiagram
     }
 ```
 
+- ログインと患者の対応は、別のテーブルに持つ。索引(GSI)は反映が遅れることがあり、直後の読み取りで患者が二重に作られる恐れがあるため
 - `receptionId` は、回答を特定する値(`patientId` と `createdAt`)から作る
 - 受付状態とメモは回答と別に保存し、患者の API が誤って返さないようにする
 - 受付一覧のために、`visitDate` をキーにした索引(GSI)を追加する
@@ -125,7 +147,7 @@ erDiagram
 
 ### ログインと患者を分ける
 
-患者ごとに `patientId` を作り、ログインのアカウント(`sub`)は任意で結び付けます。今の実装は `userId` = `sub` なので、これから変えます。
+患者ごとに `patientId` を作り、ログインのアカウント(`sub`)は任意で結び付けます。病院が登録していないアカウントは、最初の保存で患者を作ります(患者の登録画面ができるまでの動き)。
 
 - メールアドレスがない患者も登録でき、代理入力の対象にできる
 - 患者の API は、`sub` から自分の `patientId` を引く。`patientId` を本文や URL で受け取らない
@@ -140,14 +162,11 @@ erDiagram
 | メモの変更履歴 | 最初は持たない(更新者と日時だけ) |
 | 患者の検索 | 最初は持たない(受付一覧から開く)。ただし代理入力には、氏名か生年月日の検索が必要になる可能性がある |
 
-## 実装の段階
+## まだないもの
 
-1. `staff` グループと権限の確認、`GET /api/me`(バックエンドは TDD)
-2. `patientId` の導入
-3. 受付一覧と患者の詳細
-4. 受付状態とメモ
-5. 患者の登録
-6. 代理入力
+- 患者の検索(代理入力は、患者の登録直後か受付一覧から開く)
+- 既存の患者を一覧する画面
+- メモの変更履歴
 
 ## 前提
 

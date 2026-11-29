@@ -56,15 +56,38 @@ export class MonshinStack extends Stack {
             cognitoDomain: { domainPrefix: this.node.getContext("authDomainPrefix") },
         })
 
-        const table = new Table(this, "ProfileTable", {
-            partitionKey: { name: "userId", type: AttributeType.STRING },
+        // 病院の人のグループ。ユーザーの追加は管理者が行う
+        userPool.addGroup("StaffGroup", { groupName: "staff" })
+
+        const patientTable = new Table(this, "PatientTable", {
+            partitionKey: { name: "patientId", type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            removalPolicy,
+        })
+        // ログインの sub から patientId を引く対応表
+        const accountTable = new Table(this, "AccountTable", {
+            partitionKey: { name: "accountSub", type: AttributeType.STRING },
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy,
         })
 
         // 問診の回答。1人が何件も持つので、作成日時をソートキーにする
         const questionnaireTable = new Table(this, "QuestionnaireTable", {
-            partitionKey: { name: "userId", type: AttributeType.STRING },
+            partitionKey: { name: "patientId", type: AttributeType.STRING },
+            sortKey: { name: "createdAt", type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            removalPolicy,
+        })
+
+        // 受付一覧は、日付の索引から読む
+        questionnaireTable.addGlobalSecondaryIndex({
+            indexName: "byVisitDate",
+            partitionKey: { name: "visitDate", type: AttributeType.STRING },
+            sortKey: { name: "createdAt", type: AttributeType.STRING },
+        })
+        // 受付の状態とメモ。患者の API が返さないように、回答とは別に持つ
+        const receptionTable = new Table(this, "ReceptionTable", {
+            partitionKey: { name: "patientId", type: AttributeType.STRING },
             sortKey: { name: "createdAt", type: AttributeType.STRING },
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy,
@@ -77,12 +100,22 @@ export class MonshinStack extends Stack {
             runtime: Runtime.NODEJS_24_X,
             memorySize: 256,
             timeout: Duration.seconds(10),
-            environment: { TABLE_NAME: table.tableName, QUESTIONNAIRE_TABLE_NAME: questionnaireTable.tableName },
+            environment: {
+                PATIENT_TABLE_NAME: patientTable.tableName,
+                ACCOUNT_TABLE_NAME: accountTable.tableName,
+                QUESTIONNAIRE_TABLE_NAME: questionnaireTable.tableName,
+                RECEPTION_TABLE_NAME: receptionTable.tableName,
+                USER_POOL_ID: userPool.userPoolId,
+            },
             logGroup: new LogGroup(this, "ApiLogs", { retention: RetentionDays.ONE_WEEK, removalPolicy }),
         })
         // 使う操作だけを許可する
-        table.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem")
-        questionnaireTable.grant(apiFunction, "dynamodb:PutItem", "dynamodb:Query")
+        patientTable.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem")
+        accountTable.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem")
+        questionnaireTable.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query")
+        receptionTable.grant(apiFunction, "dynamodb:GetItem", "dynamodb:PutItem")
+        // 患者の登録で使う。このユーザープールだけに許可する
+        userPool.grant(apiFunction, "cognito-idp:AdminCreateUser")
 
         const api = new HttpApi(this, "HttpApi", {
             createDefaultStage: false,
@@ -97,8 +130,15 @@ export class MonshinStack extends Stack {
         })
         const integration = new HttpLambdaIntegration("ApiIntegration", apiFunction)
         api.addRoutes({ path: "/api/me/profile", methods: [HttpMethod.GET, HttpMethod.PUT], integration })
+        api.addRoutes({ path: "/api/me", methods: [HttpMethod.GET], integration })
         api.addRoutes({ path: "/api/me/questionnaires", methods: [HttpMethod.POST], integration })
         api.addRoutes({ path: "/api/me/questionnaires/latest", methods: [HttpMethod.GET], integration })
+        // staff の確認は、アプリ(Hono)で行う
+        api.addRoutes({
+            path: "/api/staff/{proxy+}",
+            methods: [HttpMethod.GET, HttpMethod.PUT, HttpMethod.POST],
+            integration,
+        })
 
         // 画面の静的ファイル。非公開で、CloudFront からだけ読む
         const webBucket = new Bucket(this, "WebBucket", {

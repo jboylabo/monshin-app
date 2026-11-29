@@ -1,13 +1,13 @@
 // 画面で共通の、ログイン状態と読み込みの処理
 import { useCallback, useEffect, useState } from "react"
-import { UnauthorizedError } from "./api"
+import { ForbiddenError, UnauthorizedError } from "./api"
 import { clearToken, createLoginUrl, createLogoutUrl, readAccessToken, readAuthConfig } from "./auth"
 
 export const authConfig = readAuthConfig(import.meta.env)
 // ログインなしは、開発サーバーでローカル API を使う場合だけ
 const localMode = !authConfig && import.meta.env.DEV
 
-export type Status = "loading" | "signedOut" | "ready" | "loadError"
+export type Status = "loading" | "signedOut" | "forbidden" | "ready" | "loadError"
 
 /** 画面を開いたときに load を1回呼ぶ。load には、コンポーネントの外で定義した関数を渡す */
 export function useSession<T>(load: (token?: string) => Promise<T>) {
@@ -29,6 +29,7 @@ export function useSession<T>(load: (token?: string) => Promise<T>) {
 
     useEffect(() => {
         let ignore = false
+        setStatus("loading")
         Promise.resolve()
             .then(() => load(token()))
             .then(
@@ -40,7 +41,7 @@ export function useSession<T>(load: (token?: string) => Promise<T>) {
                 (error: unknown) => {
                     if (ignore) return
                     if (error instanceof UnauthorizedError) signOutLocally()
-                    else setStatus("loadError")
+                    else setStatus(error instanceof ForbiddenError ? "forbidden" : "loadError")
                 },
             )
         return () => {

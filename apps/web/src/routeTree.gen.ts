@@ -10,17 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as QuestionnaireRouteImport } from './routes/questionnaire'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffPatientsNewRouteImport } from './routes/staff.patients.new'
+import { Route as StaffPatientsPatientIdIndexRouteImport } from './routes/staff.patients.$patientId.index'
+import { Route as StaffPatientsPatientIdQuestionnaireRouteImport } from './routes/staff.patients.$patientId.questionnaire'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const QuestionnaireRoute = QuestionnaireRouteImport.update({
-  id: '/questionnaire',
-  path: '/questionnaire',
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -28,35 +32,95 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/staff/',
+  path: '/staff/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffPatientsNewRoute = StaffPatientsNewRouteImport.update({
+  id: '/staff/patients/new',
+  path: '/staff/patients/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffPatientsPatientIdIndexRoute =
+  StaffPatientsPatientIdIndexRouteImport.update({
+    id: '/staff/patients/$patientId/',
+    path: '/staff/patients/$patientId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const StaffPatientsPatientIdQuestionnaireRoute =
+  StaffPatientsPatientIdQuestionnaireRouteImport.update({
+    id: '/staff/patients/$patientId/questionnaire',
+    path: '/staff/patients/$patientId/questionnaire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/questionnaire': typeof QuestionnaireRoute
+  '/profile': typeof ProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/staff/': typeof StaffIndexRoute
+  '/staff/patients/new': typeof StaffPatientsNewRoute
+  '/staff/patients/$patientId/questionnaire': typeof StaffPatientsPatientIdQuestionnaireRoute
+  '/staff/patients/$patientId/': typeof StaffPatientsPatientIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/questionnaire': typeof QuestionnaireRoute
+  '/profile': typeof ProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/staff': typeof StaffIndexRoute
+  '/staff/patients/new': typeof StaffPatientsNewRoute
+  '/staff/patients/$patientId/questionnaire': typeof StaffPatientsPatientIdQuestionnaireRoute
+  '/staff/patients/$patientId': typeof StaffPatientsPatientIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/questionnaire': typeof QuestionnaireRoute
+  '/profile': typeof ProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/staff/': typeof StaffIndexRoute
+  '/staff/patients/new': typeof StaffPatientsNewRoute
+  '/staff/patients/$patientId/questionnaire': typeof StaffPatientsPatientIdQuestionnaireRoute
+  '/staff/patients/$patientId/': typeof StaffPatientsPatientIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/questionnaire' | '/auth/callback'
+  fullPaths:
+    | '/'
+    | '/profile'
+    | '/auth/callback'
+    | '/staff/'
+    | '/staff/patients/new'
+    | '/staff/patients/$patientId/questionnaire'
+    | '/staff/patients/$patientId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/questionnaire' | '/auth/callback'
-  id: '__root__' | '/' | '/questionnaire' | '/auth/callback'
+  to:
+    | '/'
+    | '/profile'
+    | '/auth/callback'
+    | '/staff'
+    | '/staff/patients/new'
+    | '/staff/patients/$patientId/questionnaire'
+    | '/staff/patients/$patientId'
+  id:
+    | '__root__'
+    | '/'
+    | '/profile'
+    | '/auth/callback'
+    | '/staff/'
+    | '/staff/patients/new'
+    | '/staff/patients/$patientId/questionnaire'
+    | '/staff/patients/$patientId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  QuestionnaireRoute: typeof QuestionnaireRoute
+  ProfileRoute: typeof ProfileRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  StaffIndexRoute: typeof StaffIndexRoute
+  StaffPatientsNewRoute: typeof StaffPatientsNewRoute
+  StaffPatientsPatientIdQuestionnaireRoute: typeof StaffPatientsPatientIdQuestionnaireRoute
+  StaffPatientsPatientIdIndexRoute: typeof StaffPatientsPatientIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,11 +132,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/questionnaire': {
-      id: '/questionnaire'
-      path: '/questionnaire'
-      fullPath: '/questionnaire'
-      preLoaderRoute: typeof QuestionnaireRouteImport
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -82,13 +146,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff/': {
+      id: '/staff/'
+      path: '/staff'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/patients/new': {
+      id: '/staff/patients/new'
+      path: '/staff/patients/new'
+      fullPath: '/staff/patients/new'
+      preLoaderRoute: typeof StaffPatientsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/patients/$patientId/': {
+      id: '/staff/patients/$patientId/'
+      path: '/staff/patients/$patientId'
+      fullPath: '/staff/patients/$patientId/'
+      preLoaderRoute: typeof StaffPatientsPatientIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/patients/$patientId/questionnaire': {
+      id: '/staff/patients/$patientId/questionnaire'
+      path: '/staff/patients/$patientId/questionnaire'
+      fullPath: '/staff/patients/$patientId/questionnaire'
+      preLoaderRoute: typeof StaffPatientsPatientIdQuestionnaireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  QuestionnaireRoute: QuestionnaireRoute,
+  ProfileRoute: ProfileRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  StaffIndexRoute: StaffIndexRoute,
+  StaffPatientsNewRoute: StaffPatientsNewRoute,
+  StaffPatientsPatientIdQuestionnaireRoute:
+    StaffPatientsPatientIdQuestionnaireRoute,
+  StaffPatientsPatientIdIndexRoute: StaffPatientsPatientIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

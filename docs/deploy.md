@@ -95,6 +95,17 @@ EOT
 - アクセストークンはタブの `sessionStorage` に保存する。期限が切れたら再ログイン
 - ログインできる戻り先は、`http://localhost:5173` と CloudFront の URL
 
+## 病院の画面を使う
+
+テストユーザーを `staff` グループに追加してから、**ログインし直します**(トークンに反映するため)。
+
+```bash
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --group-name staff --username "$USER_EMAIL"
+```
+
+- 画面の上に「受付一覧(病院)」「患者の登録(病院)」が出る
+- 患者の登録で「招待メールを送る」を外すと、アカウントは作られるがパスワードがない。ログインさせる場合は `admin-set-user-password` で設定する
+
 ## CloudFront で画面を公開する
 
 上の 1 でデプロイしてから、リポジトリの一番上で実行します。

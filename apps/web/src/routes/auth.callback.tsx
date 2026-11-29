@@ -1,7 +1,8 @@
 import { Alert, Container, Loader } from "@mantine/core"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
-import { completeLogin, readAuthConfig } from "../auth"
+import { getMe } from "../api"
+import { completeLogin, readAccessToken, readAuthConfig } from "../auth"
 
 export const Route = createFileRoute("/auth/callback")({ component: Callback })
 
@@ -20,7 +21,14 @@ function Callback() {
         }
         exchange ??= completeLogin(config, new URL(location.href), sessionStorage)
         exchange.then(
-            () => navigate({ to: "/", replace: true }),
+            async () => {
+                // 病院の人は受付一覧、患者は今日の問診を最初に表示する
+                const role = await getMe(readAccessToken(sessionStorage)).then(
+                    (me) => me.role,
+                    () => "patient",
+                )
+                await navigate({ to: role === "staff" ? "/staff" : "/", replace: true })
+            },
             (reason: unknown) => setError(reason instanceof Error ? reason.message : "ログインに失敗しました"),
         )
     }, [navigate])

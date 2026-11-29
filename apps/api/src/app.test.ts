@@ -1,8 +1,10 @@
 import { calculateAge, profileSchema } from "@monshin/shared"
 import { describe, expect, it, vi } from "vitest"
+import { createMemoryAccountDirectory } from "./accountDirectory"
 import { createApp } from "./app"
+import { createMemoryReceptionRepository } from "./receptionRepository"
 import { createMemoryQuestionnaireRepository } from "./questionnaireRepository"
-import { createMemoryRepository } from "./repository"
+import { createMemoryPatientRepository } from "./patientRepository"
 
 // すべて架空のデータ
 const input = {
@@ -18,9 +20,15 @@ const input = {
 // テストでは、ヘッダーでユーザーを切り替える
 const setup = () =>
     createApp({
-        repository: createMemoryRepository(),
+        patients: createMemoryPatientRepository(),
         questionnaires: createMemoryQuestionnaireRepository(),
-        getUserId: (c) => c.req.header("x-test-user"),
+        receptions: createMemoryReceptionRepository(),
+        accounts: createMemoryAccountDirectory(),
+        audit: () => {},
+        getUser: (c) => {
+            const sub = c.req.header("x-test-user")
+            return sub ? { sub, groups: [] } : undefined
+        },
     })
 const put = (app: ReturnType<typeof setup>, user: string, body: unknown) =>
     app.request("/api/me/profile", {
@@ -87,8 +95,11 @@ describe("shared", () => {
 
 describe("Lambda の入口", () => {
     it("JWT の情報がないリクエストは、ヘッダーがあっても 401", async () => {
-        vi.stubEnv("TABLE_NAME", "test-table")
+        vi.stubEnv("PATIENT_TABLE_NAME", "test-patients")
+        vi.stubEnv("ACCOUNT_TABLE_NAME", "test-accounts")
         vi.stubEnv("QUESTIONNAIRE_TABLE_NAME", "test-questionnaires")
+        vi.stubEnv("RECEPTION_TABLE_NAME", "test-receptions")
+        vi.stubEnv("USER_POOL_ID", "test-pool")
         const { handler } = await import("./lambda")
         const event = {
             version: "2.0",

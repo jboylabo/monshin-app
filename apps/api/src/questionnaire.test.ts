@@ -1,9 +1,11 @@
 import { QUESTIONNAIRE_VERSION, type Questionnaire } from "@monshin/shared"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { createMemoryAccountDirectory } from "./accountDirectory"
 import { createApp } from "./app"
+import { createMemoryReceptionRepository } from "./receptionRepository"
 import { createDynamoQuestionnaireRepository } from "./dynamoQuestionnaireRepository"
 import { createMemoryQuestionnaireRepository } from "./questionnaireRepository"
-import { createMemoryRepository } from "./repository"
+import { createMemoryPatientRepository } from "./patientRepository"
 
 // すべて架空のデータ
 const answers: Questionnaire["answers"] = { symptoms: ["fever", "cough"], since: "yesterday", temperature: 37.5, medication: "no" }
@@ -11,9 +13,15 @@ const body: Omit<Questionnaire, "createdAt"> = { version: QUESTIONNAIRE_VERSION,
 
 const setup = () =>
     createApp({
-        repository: createMemoryRepository(),
+        patients: createMemoryPatientRepository(),
         questionnaires: createMemoryQuestionnaireRepository(),
-        getUserId: (c) => c.req.header("x-test-user"),
+        receptions: createMemoryReceptionRepository(),
+        accounts: createMemoryAccountDirectory(),
+        audit: () => {},
+        getUser: (c) => {
+            const sub = c.req.header("x-test-user")
+            return sub ? { sub, groups: [] } : undefined
+        },
     })
 const post = (app: ReturnType<typeof setup>, user: string, input: unknown) =>
     app.request("/api/me/questionnaires", {
@@ -86,19 +94,19 @@ describe("DynamoDB の問診の保存", () => {
         return { send, repository: createDynamoQuestionnaireRepository("table", { send } as never) }
     }
 
-    it("userId と createdAt をキーにして保存する", async () => {
+    it("patientId と createdAt をキーにして保存する", async () => {
         const { send, repository } = fake({})
         await repository.add("a", stored)
-        expect(send.mock.calls[0]?.[0].input).toEqual({ TableName: "table", Item: { userId: "a", ...stored } })
+        expect(send.mock.calls[0]?.[0].input).toEqual({ TableName: "table", Item: { patientId: "a", visitDate: "2026-04-01", ...stored } })
     })
 
-    it("自分の項目を新しい順に1件だけ読み、userId は返さない", async () => {
-        const { send, repository } = fake({ Items: [{ userId: "a", ...stored }] })
+    it("自分の項目を新しい順に1件だけ読み、patientId は返さない", async () => {
+        const { send, repository } = fake({ Items: [{ patientId: "a", ...stored }] })
         expect(await repository.latest("a")).toEqual(stored)
         expect(send.mock.calls[0]?.[0].input).toMatchObject({
             TableName: "table",
-            KeyConditionExpression: "userId = :userId",
-            ExpressionAttributeValues: { ":userId": "a" },
+            KeyConditionExpression: "patientId = :patientId",
+            ExpressionAttributeValues: { ":patientId": "a" },
             ScanIndexForward: false,
             Limit: 1,
         })

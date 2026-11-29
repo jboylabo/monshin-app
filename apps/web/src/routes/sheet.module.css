@@ -41,6 +41,8 @@
 
 .pageNav {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--mantine-spacing-md);
     margin-bottom: var(--mantine-spacing-xs);
 
@@ -48,4 +50,26 @@
         font-weight: 700;
         text-decoration: none;
     }
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+
+    & th,
+    & td {
+        border-top: 1px solid var(--mantine-color-default-border);
+        padding: var(--mantine-spacing-xs);
+        text-align: left;
+    }
+}
+
+.tableScroll {
+    overflow-x: auto;
+}
+
+.sectionTitle {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+    border-top: 2px solid var(--mantine-color-default-border);
+    font-size: var(--mantine-font-size-md);
 }

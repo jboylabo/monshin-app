@@ -1,33 +1,67 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb"
-import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb"
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb"
 import type { Questionnaire } from "@monshin/shared"
-import type { QuestionnaireRepository } from "./questionnaireRepository"
+import { visitDateOf, type QuestionnaireRepository, type VisitRecord } from "./questionnaireRepository"
 
-/** パーティションキー userId、ソートキー createdAt */
+// 検索や記録のための項目は、呼び出し元に返さない
+const toRecord = ({ visitDate: _, enteredBy: __, ...item }: Record<string, unknown>) => item as VisitRecord
+const toQuestionnaire = (item: Record<string, unknown>): Questionnaire => {
+    const { patientId: _, ...questionnaire } = toRecord(item)
+    return questionnaire
+}
+
+/** パーティションキー patientId、ソートキー createdAt。索引 byVisitDate は visitDate と createdAt */
 export function createDynamoQuestionnaireRepository(
     tableName: string,
-    client = DynamoDBDocumentClient.from(new DynamoDBClient({})),
+    client = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
 ): QuestionnaireRepository {
     return {
-        async add(userId, questionnaire) {
-            await client.send(new PutCommand({ TableName: tableName, Item: { userId, ...questionnaire } }))
+        async add(patientId, questionnaire, enteredBy) {
+            const item = {
+                patientId,
+                visitDate: visitDateOf(questionnaire.createdAt),
+                ...(enteredBy && { enteredBy }),
+                ...questionnaire,
+            }
+            await client.send(new PutCommand({ TableName: tableName, Item: item }))
         },
-        async latest(userId) {
+        async latest(patientId) {
             const { Items } = await client.send(
                 new QueryCommand({
                     TableName: tableName,
-                    KeyConditionExpression: "userId = :userId",
-                    ExpressionAttributeValues: { ":userId": userId },
+                    KeyConditionExpression: "patientId = :patientId",
+                    ExpressionAttributeValues: { ":patientId": patientId },
                     // ソートキーの新しい順に1件
                     ScanIndexForward: false,
                     Limit: 1,
                     ConsistentRead: true,
                 }),
             )
-            const item = Items?.[0]
-            if (!item) return undefined
-            const { userId: _, ...questionnaire } = item
-            return questionnaire as Questionnaire
+            return Items?.[0] && toQuestionnaire(Items[0])
+        },
+        async get(patientId, createdAt) {
+            const { Item } = await client.send(
+                new GetCommand({ TableName: tableName, Key: { patientId, createdAt }, ConsistentRead: true }),
+            )
+            return Item && toQuestionnaire(Item)
+        },
+        async listByDate(date) {
+            const records: VisitRecord[] = []
+            let startKey: Record<string, unknown> | undefined
+            do {
+                const { Items, LastEvaluatedKey } = await client.send(
+                    new QueryCommand({
+                        TableName: tableName,
+                        IndexName: "byVisitDate",
+                        KeyConditionExpression: "visitDate = :visitDate",
+                        ExpressionAttributeValues: { ":visitDate": date },
+                        ExclusiveStartKey: startKey,
+                    }),
+                )
+                records.push(...(Items ?? []).map(toRecord))
+                startKey = LastEvaluatedKey
+            } while (startKey)
+            return records
         },
     }
 }
