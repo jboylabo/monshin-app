@@ -12,17 +12,19 @@ infra/            CDK: Cognito / HTTP API / Lambda / DynamoDB
 
 ## 技術構成
 
+図は [docs/architecture.md](docs/architecture.md) を参照してください。
+
 | 分類 | 技術 | 状態 |
 | --- | --- | --- |
 | 言語・管理 | TypeScript 7、Node.js 24以上(Lambda は Node.js 24)、pnpm 12 のモノレポ | 実装済み |
 | API | Hono 4(ローカルは `@hono/node-server`) | 実装済み |
 | 入力チェック | Zod 4 | 実装済み |
 | テスト | Vitest 5(開発ルールは `AGENTS.md`) | 実装済み |
-| インフラ定義 | AWS CDK v2(`aws-cdk-lib`) | 定義済み・未デプロイ |
-| デプロイ | cdkd(開発・テスト用) | 未実行 |
-| 認証 | Amazon Cognito + HTTP API の JWT オーソライザー | 定義済み・未デプロイ |
-| 実行環境 | API Gateway (HTTP API)、AWS Lambda、CloudWatch Logs | 定義済み・未デプロイ |
-| データベース | Amazon DynamoDB(オンデマンド) | 定義済み・未デプロイ |
+| インフラ定義 | AWS CDK v2(`aws-cdk-lib`) | デプロイ確認済み |
+| デプロイ | cdkd(開発・テスト用) | デプロイ確認済み |
+| 認証 | Amazon Cognito + HTTP API の JWT オーソライザー | デプロイ確認済み |
+| 実行環境 | API Gateway (HTTP API)、AWS Lambda、CloudWatch Logs | デプロイ確認済み |
+| データベース | Amazon DynamoDB(オンデマンド) | デプロイ確認済み |
 | 画面 | TanStack Start (SPA)、Mantine、CSS Modules | 予定 |
 | 配信 | Amazon S3 + CloudFront | 予定 |
 | CI/CD | GitHub Actions(AWS の認証は OIDC) | 予定 |
