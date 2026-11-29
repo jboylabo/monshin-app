@@ -1,7 +1,7 @@
 // P2 基本情報
 import { Button, Group, Text } from "@mantine/core"
 import { createFileRoute } from "@tanstack/react-router"
-import type { FormEvent } from "react"
+import type { SubmitEvent } from "react"
 import { getProfile, saveProfile } from "../api"
 import { ProfileFields } from "../ProfileFields"
 import { useSession } from "../session"
@@ -14,7 +14,7 @@ function ProfilePage() {
     const { status, data: profile, setData, token, signOutLocally, login, logout } = useSession(getProfile)
     const { saving, message, errors, submit } = useSubmit(signOutLocally)
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         // 入力値は FormData(Web 標準)で読み取る
         const input = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>

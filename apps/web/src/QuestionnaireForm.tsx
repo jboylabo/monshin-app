@@ -1,7 +1,7 @@
 // 問診の入力欄。患者の「今日の問診」と、病院の代理入力で使う
 import { Button, Checkbox, Group, NumberInput, Radio, Text } from "@mantine/core"
 import { QUESTIONNAIRE_VERSION, QUESTIONS } from "@monshin/shared/questions"
-import type { FormEvent } from "react"
+import type { SubmitEvent } from "react"
 import { toAnswers } from "./answers"
 import classes from "./routes/sheet.module.css"
 import { useSubmit } from "./useSubmit"
@@ -16,7 +16,7 @@ export function QuestionnaireForm({ answers = {}, onSave, onUnauthorized }: Prop
     const { saving, message, submit, setMessage } = useSubmit(onUnauthorized)
     const classNames = { root: classes.fieldRow, label: classes.fieldLabel }
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const input = toAnswers(new FormData(event.currentTarget))
         if (Array.isArray(input.symptoms) && input.symptoms.length === 0) {

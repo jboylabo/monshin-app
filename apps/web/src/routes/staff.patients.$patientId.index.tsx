@@ -3,7 +3,7 @@ import { Button, Group, Radio, Text, Textarea, Title } from "@mantine/core"
 import { QUESTIONS } from "@monshin/shared/questions"
 import { RECEPTION_STATUSES } from "@monshin/shared/reception"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { type FormEvent, useCallback } from "react"
+import { type SubmitEvent, useCallback } from "react"
 import { getPatient, saveReception } from "../api"
 import { answerText, formatDateTime } from "../format"
 import { useSession } from "../session"
@@ -21,7 +21,7 @@ function PatientPage() {
     const { status, data, token, signOutLocally, login, logout } = useSession(load)
     const { saving, message, submit } = useSubmit(signOutLocally)
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const input = Object.fromEntries(new FormData(event.currentTarget))
         const receptionId = data?.receptionId

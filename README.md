@@ -43,6 +43,7 @@ pnpm dev        # API: http://127.0.0.1:3000/api (認証なし、データはメ
 pnpm dev:web    # 画面: http://localhost:5173 (別のターミナルで実行)
 pnpm test
 pnpm typecheck
+pnpm lint       # 画面の静的解析(Biome)。非推奨の import はエラー
 pnpm synth      # CloudFormation テンプレートの生成(AWS には何も作らない)
 ```
 

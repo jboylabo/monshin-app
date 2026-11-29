@@ -1,7 +1,7 @@
 // S3 患者の登録
 import { Button, Checkbox, Group, Text, TextInput } from "@mantine/core"
 import { createFileRoute } from "@tanstack/react-router"
-import type { FormEvent } from "react"
+import type { SubmitEvent } from "react"
 import { getMe, ForbiddenError, registerPatient } from "../api"
 import { ProfileFields } from "../ProfileFields"
 import { useSession } from "../session"
@@ -22,7 +22,7 @@ function NewPatientPage() {
     const { status, token, signOutLocally, login, logout } = useSession(load)
     const { saving, message, errors, submit } = useSubmit(signOutLocally)
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const { email, sendInvitation, ...profile } = Object.fromEntries(new FormData(event.currentTarget))
         void submit(async () => {

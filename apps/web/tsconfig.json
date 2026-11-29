@@ -4,7 +4,11 @@
     "target": "ES2023",
     "jsx": "react-jsx",
     "module": "ESNext",
-    "paths": { "#/*": ["./src/*"] },
+    "paths": {
+      "#/*": ["./src/*"],
+      // Biome が非推奨の型を検出するために、react の型の場所を教える(pnpm では見つけられない)
+      "react": ["./node_modules/@types/react/index.d.ts"]
+    },
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "moduleResolution": "bundler",
